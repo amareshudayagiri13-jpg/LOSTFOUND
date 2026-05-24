@@ -1,6 +1,5 @@
 const Item = require('../models/Item');
 const cloudinary = require('../config/cloudinary');
-const fs = require('fs');
 
 // @route POST /api/items
 const postItem = async (req, res) => {
@@ -11,7 +10,10 @@ const postItem = async (req, res) => {
       return res.status(400).json({ message: 'Image is required' });
     }
 
-    const uploadResult = await cloudinary.uploader.upload(req.file.path, {
+    const b64 = Buffer.from(req.file.buffer).toString('base64');
+    const dataURI = `data:${req.file.mimetype};base64,${b64}`;
+
+    const uploadResult = await cloudinary.uploader.upload(dataURI, {
       folder: 'lost-found',
       transformation: [
         { quality: 'auto' },
@@ -19,8 +21,6 @@ const postItem = async (req, res) => {
         { width: 1000, crop: 'limit' }
       ]
     });
-
-    fs.unlinkSync(req.file.path);
 
     const item = await Item.create({
       type,
@@ -42,12 +42,11 @@ const postItem = async (req, res) => {
 };
 
 // @route GET /api/items
-// ✅ FIXED: Removed status: 'active' filter so returned items also come through
 const getAllItems = async (req, res) => {
   const { type, category, location, date, search } = req.query;
 
   try {
-    let filter = {}; // ✅ No status filter — fetch ALL items (active + returned)
+    let filter = {};
 
     if (type) filter.type = type;
     if (category) filter.category = category;
